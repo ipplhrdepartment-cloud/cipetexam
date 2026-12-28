@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secure Online Exam - CIPET Campus Placement</title>
+    <style>
+        body { font-family: 'Segoe UI', Arial, sans-serif; background-color: #f4f7f6; margin: 0; padding: 0; user-select: none; }
+        .container { max-width: 850px; background: white; margin: 15px auto; padding: 25px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        h1, h2 { text-align: center; color: #2c3e50; margin-bottom: 8px; }
+        .subtitle { text-align: center; color: #555; font-weight: 600; margin-top: 0; }
+        .instruction-box { background: #fff3cd; color: #856404; padding: 15px; border-radius: 5px; margin-bottom: 25px; border-left: 5px solid #ffeeba; line-height: 1.6; }
+        .btn { background-color: #2ecc71; color: white; padding: 14px 20px; border: none; border-radius: 5px; cursor: pointer; width: 100%; font-size: 18px; font-weight: bold; display: block; }
+        .btn:hover { background-color: #27ae60; }
+        
+        .btn-exit { background-color: #e74c3c; color: white; padding: 12px 25px; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; font-weight: bold; display: block; margin: 15px auto; width: 85%; text-align: center; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .btn-exit:hover { background-color: #c0392b; }
+        
+        #examBox { display: none; max-width: 900px; margin: 5px auto; padding: 8px; }
+        
+        .status-bar { display: flex; justify-content: space-between; background: #2c3e50; color: white; padding: 12px 16px; font-size: 16px; font-weight: bold; border-radius: 5px 5px 0 0; align-items: center; }
+        .warning-counter { color: #ff7675; }
+        
+        iframe { width: 100%; height: 78vh; border: 1px solid #ccc; border-radius: 0; background: white; }
+    </style>
+</head>
+<body>
+
+<div class="container" id="regBox">
+    <h1>INFINITE POLYTECH PVT. LTD.</h1>
+    <h2>CIPET Campus Placement Exam</h2>
+    <p class="subtitle">Total Marks: 50 | Time: 45 Minutes</p>
+    <hr><br>
+    
+    <div class="instruction-box">
+        <strong>Instructions:</strong> Choose only one correct option for each question. There is no negative marking for wrong answers.<br><br>
+        <span style="color: red; font-weight: bold;">⚠️ Anti-Cheating Alert:</span> This exam will run in fullscreen mode. If you switch tabs, minimize the screen, or click outside, the system will automatically close the exam after 2 warnings!
+    </div>
+    
+    <button type="button" class="btn" onclick="startSecureExam()">Start Exam (Fullscreen)</button>
+</div>
+
+<div id="examBox">
+    <div class="status-bar">
+        <span>CIPET Online Exam</span>
+        <span class="warning-counter" id="warnText">Warnings: 0 / 2</span>
+    </div>
+    
+    <iframe id="googleFormIframe" src="" frameborder="0" marginheight="0" marginwidth="0" onload="checkActualSubmission()">Loading...</iframe>
+    
+    <button type="button" id="redExitBtn" class="btn-exit" onclick="confirmAndExitExam(false)">Finish &amp; Exit Exam</button>
+</div>
+
+<script>
+    var warnings = 0;
+    var isExamFinished = false;
+    var examStartedTime = 0;
+    
+    // Charey Set ni Google Form Responder Links (Set 1, Set 2, Set 3, Set 4)
+    var formLinks = [
+        "https://docs.google.com/forms/d/e/1FAIpQLSd4ViPMZP8qqYUr2wW7v64Ppu8pLrsdgjiXeOXxR9CrgOSBfg/viewform",
+        "https://docs.google.com/forms/d/e/1FAIpQLSexwYV96RJo4vzN2cdMHnx_8QEbPKikXPan3W83FmzIeh3vqg/viewform",
+        "https://docs.google.com/forms/d/e/1FAIpQLSfw0Oo9ylBj15zq2a5NvvGHxUSpZGOtCYTDaCpTRDsRBs_s1g/viewform",
+        "https://docs.google.com/forms/d/e/1FAIpQLSfl7gU3gtukZcGN_8t8BoJnHSEuO_qOhyaX_sLmYUXqT-xJ-A/viewform"
+    ];
+
+    function getAssignedFormUrl() {
+        var savedIndex = null;
+        try {
+            savedIndex = localStorage.getItem("ippl_cipet_assigned_set");
+        } catch (e) {}
+        
+        if (savedIndex === null || isNaN(savedIndex) || savedIndex < 0 || savedIndex >= formLinks.length) {
+            savedIndex = Math.floor(Math.random() * formLinks.length);
+            try {
+                localStorage.setItem("ippl_cipet_assigned_set", savedIndex);
+            } catch (e) {}
+        }
+        
+        return formLinks[parseInt(savedIndex, 10)];
+    }
+
+    function startSecureExam() {
+        try {
+            var elem = document.documentElement;
+            if (elem.requestFullscreen) { elem.requestFullscreen(); }
+            else if (elem.webkitRequestFullscreen) { elem.webkitRequestFullscreen(); }
+        } catch (e) {}
+
+        document.getElementById("regBox").style.display = "none";
+        document.getElementById("examBox").style.display = "block";
+
+        examStartedTime = Date.now();
+        var selectedBaseUrl = getAssignedFormUrl().split("?")[0];
+        var freshUrl = selectedBaseUrl + "?embedded=true&usp=pp_url&disableAutosave=true&t=" + new Date().getTime();
+        
+        document.getElementById("googleFormIframe").src = freshUrl;
+
+        activateSecurity();
+    }
+
+    function checkActualSubmission() {
+        if (Date.now() - examStartedTime < 8000) return;
+
+        var iframe = document.getElementById("googleFormIframe");
+        
+        setTimeout(function() {
+            try {
+                var currentUrl = iframe.contentWindow.location.href;
+                if (currentUrl && currentUrl.indexOf("formResponse") !== -1) {
+                    confirmAndExitExam(true);
+                }
+            } catch (e) {}
+        }, 1500);
+    }
+
+    function activateSecurity() {
+        document.addEventListener("visibilitychange", function() {
+            if (document.hidden && !isExamFinished) {
+                triggerCheatingWarning("You attempted to leave the exam page!");
+            }
+        });
+
+        document.addEventListener('fullscreenchange', function() {
+            if (!document.fullscreenElement && !isExamFinished) {
+                triggerCheatingWarning("You exited fullscreen mode!");
+            }
+        });
+    }
+
+    function triggerCheatingWarning(msg) {
+        if (isExamFinished) return; 
+        
+        warnings++;
+        document.getElementById("warnText").innerText = "Warnings: " + warnings + " / 2";
+        
+        if (warnings >= 3) {
+            isExamFinished = true;
+            alert("Your exam has been blocked due to repeated screen switching.");
+            forceCloseExam();
+        } else {
+            alert(msg + "\n\nThis is a serious warning. On the 3rd violation, the exam will close automatically!");
+        }
+    }
+
+    function confirmAndExitExam(isAutoSubmitted) {
+        if (isAutoSubmitted === true) {
+            isExamFinished = true;
+            alert("🎉 Your test has been submitted successfully!");
+            forceCloseExam();
+        } else {
+            var ans = confirm("Are you sure you want to finish and exit the exam?\n\n(Important Note: You must click the 'Submit' button inside the Google Form before exiting!)");
+            if (ans == true) {
+                forceCloseExam();
+            }
+        }
+    }
+
+    function forceCloseExam() {
+        isExamFinished = true;
+        
+        try {
+            if (document.exitFullscreen) { document.exitFullscreen(); }
+            else if (document.webkitExitFullscreen) { document.webkitExitFullscreen(); }
+        } catch (e) {}
+        
+        var messageTitle = "Your exam is complete!";
+        var messageSub = "Your responses have been saved. You may now close this browser tab.";
+        
+        document.getElementById("examBox").innerHTML = "<div style='background: white; padding: 40px; border-radius: 8px; text-align: center; box-shadow: 0 4px 10px rgba(0,0,0,0.1);'><h2 style='color:#e74c3c;'>" + messageTitle + "</h2><p style='font-size:18px; color:#7f8c8d;'>" + messageSub + "</p></div>";
+        
+        setTimeout(function() {
+            window.close();
+        }, 800);
+    }
+</script>
+
+</body>
+</html>
